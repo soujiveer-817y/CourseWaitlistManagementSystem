@@ -1,17 +1,65 @@
 package org.example;
 
-//TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
-// click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
+import org.example.dto.DropResult;
+import org.example.dto.EnrollmentResult;
+import org.example.model.CourseOffering;
+import org.example.service.CourseRegistrationService;
+
+import java.util.Scanner;
+
 public class Main {
     public static void main(String[] args) {
-        //TIP Press <shortcut actionId="ShowIntentionActions"/> with your caret at the highlighted text
-        // to see how IntelliJ IDEA suggests fixing it.
-        System.out.printf("Hello and welcome!");
+        final int capacity = 3;
+        final int learnerCount = 6;
+        CourseOffering offering = new CourseOffering("CS101-FALL", capacity);
+        CourseRegistrationService registrationService = new CourseRegistrationService(offering);
 
-        for (int i = 1; i <= 5; i++) {
-            //TIP Press <shortcut actionId="Debug"/> to start debugging your code. We have set one <icon src="AllIcons.Debugger.Db_set_breakpoint"/> breakpoint
-            // for you, but you can always add more by pressing <shortcut actionId="ToggleLineBreakpoint"/>.
-            System.out.println("i = " + i);
+        try (Scanner scanner = new Scanner(System.in)) {
+            System.out.printf("Course capacity: %d seats%n", capacity);
+            for (int learnerNumber = 1; learnerNumber <= learnerCount; learnerNumber++) {
+                boolean prerequisitesSatisfied = readPrerequisiteStatus(scanner, learnerNumber);
+                String learnerId = learnerId(learnerNumber);
+                EnrollmentResult result = registrationService.enroll(learnerId, prerequisitesSatisfied);
+                System.out.printf("Enroll %s (prerequisites=%s): %s%n",
+                        learnerId, prerequisitesSatisfied, result.status());
+            }
+
+            EnrollmentResult duplicateResult = registrationService.enroll("learner-1", true);
+            System.out.printf("Enroll learner-1 again: %s%n", duplicateResult.status());
+
+            printSnapshot("Before dropping learner-2", registrationService);
+            DropResult dropResult = registrationService.drop("learner-2");
+            System.out.printf("Drop learner-2: %s%n", dropResult.status());
+            printSnapshot("After dropping learner-2", registrationService);
+
+            DropResult repeatedDropResult = registrationService.drop("learner-2");
+            System.out.printf("Drop learner-2 again: %s%n", repeatedDropResult.status());
         }
+    }
+
+    private static boolean readPrerequisiteStatus(Scanner scanner, int learnerNumber) {
+        while (true) {
+            System.out.printf("Learner %d prerequisites satisfied? (true/false): ", learnerNumber);
+            String input = scanner.nextLine().trim();
+            if ("true".equalsIgnoreCase(input)) {
+                return true;
+            }
+            if ("false".equalsIgnoreCase(input)) {
+                return false;
+            }
+            System.out.println("Enter true or false.");
+        }
+    }
+
+    private static String learnerId(int learnerNumber) {
+        return "learner-" + learnerNumber;
+    }
+
+    private static void printSnapshot(String heading, CourseRegistrationService registrationService) {
+        var snapshot = registrationService.snapshot();
+        System.out.println(heading + ":");
+        System.out.println("Enrolled: " + snapshot.enrolledLearnerIds());
+        System.out.println("Waitlist: " + snapshot.waitlistedLearnerIds());
+        System.out.println("Available seats: " + snapshot.availableSeats());
     }
 }
